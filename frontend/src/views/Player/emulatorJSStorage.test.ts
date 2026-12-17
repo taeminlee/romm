@@ -325,6 +325,78 @@ describe("OpfsStorage", () => {
     expect(legacy.put).toHaveBeenCalledWith("game.zip", value);
     expect(legacy.records.size).toBe(0);
   });
+
+  it("streams a download in as 4.2.3 would store it whole", async () => {
+    const storage = new OpfsStorage(
+      "EmulatorJS-roms",
+      "rom",
+      new FakeLegacyStorage(),
+    );
+    const body = new Blob([new Uint8Array([1, 2]), new Uint8Array([3])]);
+
+    const file = await storage.putStream("big.zip", body.stream(), 3);
+
+    expect(file.size).toBe(3);
+    expect((await storage.file("big.zip"))?.size).toBe(3);
+    expect(fake.readBytes).toBe(0);
+    const got = await storage.get("big.zip");
+    expect(got!["content-length"]).toBe("3");
+    expect([...new Uint8Array(got!.data as ArrayBuffer)]).toEqual([1, 2, 3]);
+  });
+
+  it("keeps nothing of a stream that ends short", async () => {
+    const storage = new OpfsStorage(
+      "EmulatorJS-roms",
+      "rom",
+      new FakeLegacyStorage(),
+    );
+
+    await expect(
+      storage.putStream("big.zip", new Blob([new Uint8Array(2)]).stream(), 3),
+    ).rejects.toThrow();
+
+    expect(storeDir().files.size).toBe(0);
+    expect(await storage.file("big.zip")).toBeUndefined();
+  });
+
+  it("drops the old copy and keeps nothing when the body fails", async () => {
+    const storage = new OpfsStorage(
+      "EmulatorJS-roms",
+      "rom",
+      new FakeLegacyStorage(),
+    );
+    await storage.putStream("big.zip", new Blob([new Uint8Array(3)]).stream());
+    const failure = new TypeError("connection reset");
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(2));
+        controller.error(failure);
+      },
+    });
+
+    await expect(storage.putStream("big.zip", body, 5)).rejects.toBe(failure);
+
+    expect(storeDir().files.size).toBe(0);
+    expect(await storage.file("big.zip")).toBeUndefined();
+  });
+
+  it("finds no file for a write cut short or without OPFS", async () => {
+    const storage = new OpfsStorage(
+      "EmulatorJS-roms",
+      "rom",
+      new FakeLegacyStorage(),
+    );
+    await storage.put("game.zip", { data: new Uint8Array([1, 2, 3]) });
+    const bin = [...storeDir().files].find(([name]) => name.endsWith(".bin"))!;
+    (bin[1] as { bytes: Uint8Array }).bytes = new Uint8Array([1]);
+
+    expect(await storage.file("game.zip")).toBeUndefined();
+    resetOpfsProbe();
+    useOpfs(() => Promise.reject(new DOMException("private", "SecurityError")));
+    await expect(
+      storage.putStream("big.zip", new Blob([]).stream()),
+    ).rejects.toThrow();
+  });
 });
 
 describe("clearOpfsCache", () => {

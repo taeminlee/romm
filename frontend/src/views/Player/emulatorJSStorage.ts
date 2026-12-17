@@ -217,6 +217,79 @@ export class OpfsStorage implements EJSStorage {
     return sizes;
   }
 
+  /**
+   * The cached bytes of `key` as a file that is read only as it is used, or
+   * undefined on a miss or without OPFS.
+   */
+  async file(key: string): Promise<File | undefined> {
+    const dir = await this.#directory();
+    if (!dir) return undefined;
+    const name = await fileName(key);
+    const sidecar = await readSidecar(dir, name);
+    if (!sidecar?.data || sidecar.key !== key) return undefined;
+    try {
+      const file = await (await dir.getFileHandle(`${name}.bin`)).getFile();
+      return file.size === sidecar.size ? file : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * Streams a ROM download into the cache, stored as 4.2.3 stores one it
+   * downloaded whole, and resolves to the stored file. Unlike `put`, a failed
+   * write rejects, with the body's own error when reading it failed, and
+   * leaves nothing behind.
+   *
+   * Args:
+   *   size: The length the server announced, if any; a body of any other
+   *     length is not kept.
+   */
+  async putStream(
+    key: string,
+    body: ReadableStream<Uint8Array>,
+    size?: number,
+  ): Promise<File> {
+    const dir = await this.#directory();
+    if (!dir) throw new DOMException("No OPFS", "InvalidStateError");
+    const name = await fileName(key);
+    try {
+      // A page closed mid-download leaves at most an empty file behind.
+      await dir.removeEntry(`${name}.json`).catch(ignoreNotFound);
+      await dir.removeEntry(`${name}.bin`).catch(ignoreNotFound);
+      const handle = await dir.getFileHandle(`${name}.bin`, { create: true });
+      const stream = await handle.createWritable();
+      const reader = body.getReader();
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          await stream.write(value as BufferSource);
+        }
+        await stream.close();
+      } catch (error) {
+        await stream.abort().catch(() => {});
+        await reader.cancel().catch(() => {});
+        throw error;
+      }
+      const file = await handle.getFile();
+      if (size !== undefined && file.size !== size) {
+        throw new Error(`Got ${file.size} of ${size} bytes of ${key}`);
+      }
+      const sidecar: Sidecar = {
+        key,
+        data: "ArrayBuffer",
+        size: file.size,
+        fields: { "content-length": String(file.size) },
+      };
+      await writeFile(dir, `${name}.json`, JSON.stringify(sidecar));
+      return file;
+    } catch (error) {
+      await dir.removeEntry(`${name}.bin`).catch(() => {});
+      throw error;
+    }
+  }
+
   async #read(
     dir: FileSystemDirectoryHandle,
     key: string,

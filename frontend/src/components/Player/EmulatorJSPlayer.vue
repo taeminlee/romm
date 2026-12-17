@@ -64,6 +64,10 @@ import {
   buildEjsConfig,
 } from "@/views/Player/emulatorJSConfig";
 import {
+  expectedRomSize,
+  installLargeRomLoader,
+} from "@/views/Player/emulatorJSLargeRom";
+import {
   captureScreenshot,
   dumpSaveFile,
   exitEmulatorOnce,
@@ -504,6 +508,7 @@ const { EJS_NETPLAY_ENABLED, EJS_ENABLE_AUTO_SAVE_SYNC } = configStore.config;
 
 installEJSDefaultOptionsTrap();
 installOpfsStorageTrap();
+installLargeRomLoader(expectedRomSize(romRef.value, props.fileIds));
 const patchNetplayHostAudio = EJS_NETPLAY_ENABLED
   ? installNetplayHostAudioTap()
   : null;

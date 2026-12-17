@@ -14,6 +14,7 @@ import {
   type EJSCoresMaps,
 } from "@/utils";
 import { firmwareExternalFiles } from "@/utils/playerFirmware";
+import type { EmulatorJSClass } from "./emulatorJSLargeRom";
 import type { EJSStorageClass } from "./emulatorJSStorage";
 
 // EmulatorJS reads its whole configuration from these globals when its loader
@@ -70,6 +71,7 @@ declare global {
     EJS_disableBatchBootup: boolean;
     // Only the 4.2.3 build assigns its storage class as a global.
     EJS_STORAGE?: EJSStorageClass;
+    EmulatorJS?: EmulatorJSClass;
     EJS_onGameStart: () => void;
     EJS_onSaveState: (args: {
       screenshot?: ArrayBuffer;
