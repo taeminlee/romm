@@ -82,6 +82,7 @@ import {
   pollSaveFiles,
   toArrayBuffer,
 } from "@/views/Player/emulatorJSRuntime";
+import { installOpfsStorageTrap } from "@/views/Player/emulatorJSStorage";
 import { adaptPpssppSaves, ppssppSavesOf } from "@/views/Player/ppssppSaves";
 
 const authStore = storeAuth();
@@ -502,6 +503,7 @@ applyEjsGlobals(
 const { EJS_NETPLAY_ENABLED, EJS_ENABLE_AUTO_SAVE_SYNC } = configStore.config;
 
 installEJSDefaultOptionsTrap();
+installOpfsStorageTrap();
 const patchNetplayHostAudio = EJS_NETPLAY_ENABLED
   ? installNetplayHostAudioTap()
   : null;

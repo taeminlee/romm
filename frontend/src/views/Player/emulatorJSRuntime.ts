@@ -8,6 +8,7 @@ import {
 } from "@/utils/playerFirmware";
 import { writeShaderImagesAsBytes } from "@/utils/playerShaders";
 import { bytesEqual } from "@/utils/saveSync/hash";
+import { clearOpfsCache } from "./emulatorJSStorage";
 import { mkdirs, ppssppSavesOf } from "./ppssppSaves";
 
 /** Tears the emulator down once, however many owners ask. */
@@ -292,6 +293,7 @@ export function invalidateEmulatorJSRomCacheIfRenamed(rom: {
 
   if (previousFsName && previousFsName !== rom.fs_name) {
     window.indexedDB.deleteDatabase("EmulatorJS-roms");
+    void clearOpfsCache(["EmulatorJS-roms"]);
   }
 
   localStorage.setItem(fsNameStorageKey, rom.fs_name);

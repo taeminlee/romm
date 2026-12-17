@@ -1,10 +1,12 @@
 <script setup lang="ts">
 // v2 EmulatorJSCacheDialog: confirmation for clearing the EJS IndexedDB
-// caches (saves, states, and the 4.2.3 and nightly download caches). Emitter-driven.
+// caches (saves, states, and the 4.2.3 and nightly download caches) and the
+// 4.2.3 download caches kept in OPFS. Emitter-driven.
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useEmitterEvent } from "@/composables/useEmitterEvent";
 import { RButton, RDialog, RIcon } from "@/lib";
+import { clearOpfsCache } from "@/views/Player/emulatorJSStorage";
 
 defineOptions({ inheritAttrs: false });
 
@@ -23,6 +25,7 @@ function clearIndexDB() {
   window.indexedDB.deleteDatabase("EmulatorJS-core");
   window.indexedDB.deleteDatabase("EmulatorJS-states");
   window.indexedDB.deleteDatabase("EmulatorJS-Cache");
+  void clearOpfsCache();
   closeDialog();
 }
 
